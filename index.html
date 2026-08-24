@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ねこちゃん めいろ</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            font-family: 'Comic Sans MS', 'Hiragino Maru Gothic ProN', sans-serif;
+            margin: 0;
+            padding: 10px;
+            background-color: #fff3e0;
+            touch-action: manipulation;
+        }
+        #game-container {
+            background-color: #ffe0b2;
+            padding: 15px;
+            border-radius: 20px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+            text-align: center;
+            position: relative;
+            user-select: none;
+            outline: none;
+            width: 100%;
+            max-width: 360px;
+            box-sizing: border-box;
+        }
+        
+        h2 {
+            margin: 0 0 10px 0;
+            color: #d84315;
+            font-size: 22px;
+        }
+        
+        .status-bar {
+            background-color: #ffffff;
+            padding: 8px 15px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        #board {
+            position: relative;
+            width: 330px;
+            height: 330px;
+            background-color: #8d6e63;
+            border-radius: 10px;
+            margin: 0 auto;
+            overflow: hidden;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+        
+        .cell-bg {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            box-sizing: border-box;
+        }
+        .cell-floor { background-color: #f5f5dc; }
+        .cell-wall {
+            background-color: #4caf50;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+            border: 1px solid #388e3c;
+        }
+
+        .sprite {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 22px;
+            z-index: 10;
+        }
+        
+        #player {
+            transition: transform 0.15s ease-out;
+            z-index: 20;
+            font-size: 26px;
+            cursor: pointer; /* タップできることを示す */
+        }
+        /* ねこちゃんタップ時のエフェクト */
+        #player:active {
+            transform: scale(1.2);
+        }
+        
+        .poison {
+            filter: hue-rotate(250deg) saturate(200%);
+            animation: shake 1s infinite;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-2px); }
+            75% { transform: translateX(2px); }
+        }
+
+        .sprite-goal {
+            z-index: 5;
+            font-size: 26px;
+            animation: pulse 1.5s infinite alternate;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.15); }
+        }
+
+        #dpad {
+            margin-top: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        .dpad-row {
+            display: flex;
+            gap: 40px;
+        }
+        .dpad-btn {
+            width: 55px;
+            height: 55px;
+            font-size: 24px;
+            border-radius: 50%;
+            background-color: #ffe0b2;
+            border: 2px solid #f57c00;
+            box-shadow: 0 4px #f57c00;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        .dpad-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0px #f57c00;
+            background-color: #ffcc80;
+        }
+
+        #clear-overlay, #miss-overlay {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 30;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .clear-title { font-size: 36px; color: #ff4081; margin: 10px 0; }
+        .miss-title { font-size: 28px; color: #673ab7; margin: 10px 0; }
+        
+        .btn-next, .btn-stop {
+            background-color: #4CAF50; border: none; border-radius: 10px;
+            padding: 10px 20px; font-size: 18px; color: white; font-weight: bold;
+            box-shadow: 0 4px #2E7D32; cursor: pointer; margin-top: 15px;
+        }
+        .btn-next:active, .btn-stop:active { transform: translateY(4px); box-shadow: 0 0 transparent; }
+        
+        .btn-stop { background-color: #e53935; box-shadow: 0 4px #b71c1c; font-size: 14px; padding: 6px 12px;}
+        
+        #message-box {
+            color: #d32f2f; font-weight: bold; font-size: 14px; height: 20px; margin-top: 5px;
+        }
+        
+        .timer-container {
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #f1f8e9;
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: 2px solid #8bc34a;
+        }
+        #clear-countdown-text, #miss-countdown-text {
+            font-size: 16px;
+            color: #2e7d32;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container" tabindex="0">
+    <h2>🐱 おうちに かえろう！ 🏠</h2>
+    
+    <div class="status-bar">
+        <span>🚩 レベル: <span id="level-text">1</span></span>
+        <span>🐟 ごはん: あと <span id="food-text">0</span>コ</span>
+    </div>
+    
+    <div id="board"></div>
+    <div id="message-box"></div>
+
+    <div id="dpad">
+        <button class="dpad-btn" onclick="movePlayer(0, -1)">⬆️</button>
+        <div class="dpad-row">
+            <button class="dpad-btn" onclick="movePlayer(-1, 0)">⬅️</button>
+            <button class="dpad-btn" onclick="movePlayer(1, 0)">➡️</button>
+        </div>
+        <button class="dpad-btn" onclick="movePlayer(0, 1)">⬇️</button>
+    </div>
+
+    <!-- クリア画面 -->
+    <div id="clear-overlay">
+        <div style="font-size: 60px;">✨🐱🏠✨</div>
+        <h1 class="clear-title">クリア！！🎉</h1>
+        <p style="font-weight: bold;">おなかいっぱい！</p>
+        
+        <div class="timer-container">
+            <span id="clear-countdown-text">5びょうごに つぎへ...</span>
+            <button class="btn-stop" onclick="stopCountdown()">🛑</button>
+        </div>
+        <button class="btn-next" onclick="nextLevel()">▶️ つぎの迷路へ</button>
+    </div>
+
+    <!-- 失敗（紫を食べた）画面 -->
+    <div id="miss-overlay">
+        <div style="font-size: 60px;">🤢💨</div>
+        <h1 class="miss-title">紫はダメー！👾</h1>
+        <p style="font-weight: bold;">新しいめいろに いくよ！</p>
+        
+        <div class="timer-container" style="border-color: #ff9800; background: #fff3e0;">
+            <span id="miss-countdown-text" style="color: #e65100;">5びょうごに つぎへ...</span>
+            <button class="btn-stop" style="background-color: #757575; box-shadow: 0 4px #424242;" onclick="stopCountdown()">🛑</button>
+        </div>
+        <button class="btn-next" style="background-color: #ff9800; box-shadow: 0 4px #e65100;" onclick="nextLevel()">🔄 すぐに次へ</button>
+    </div>
+</div>
+
+<script>
+    const EMOJI_PLAYER = "🐱";
+    const EMOJI_GOAL = "🏠";
+    const EMOJI_WALL = "🌳";
+    const FOODS = ["🐟", "🍖"];
+
+    const BOARD_SIZE = 11; 
+    const CELL_PX = 30;    
+
+    let px = 1, py = 1;
+    let gx = 9, gy = 9;
+    let maze = [];
+    let items = [];
+    let totalFood = 0;
+    
+    let isCleared = false;
+    let isMoving = false; 
+    let currentLevel = 1;
+
+    let playerEl, goalEl;
+    let itemEls = {};
+
+    let audioCtx = null;
+    let countdownTimer = null;
+    let timeLeft = 5;
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playTone(freq, type, duration, vol, startTime = 0) {
+        if (!audioCtx) return;
+        let osc = audioCtx.createOscillator();
+        let gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + startTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime + startTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + startTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + startTime);
+        osc.stop(audioCtx.currentTime + startTime + duration);
+    }
+
+    function playEatSound() {
+        initAudio();
+        playTone(600, 'square', 0.1, 0.1, 0);
+        playTone(800, 'square', 0.1, 0.1, 0.1);
+    }
+
+    function playBadSound() {
+        initAudio();
+        let osc = audioCtx.createOscillator();
+        let gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.5);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.5);
+    }
+
+    function playClearSound() {
+        initAudio();
+        playTone(523.25, 'sine', 0.2, 0.2, 0);   
+        playTone(659.25, 'sine', 0.2, 0.2, 0.1); 
+        playTone(783.99, 'sine', 0.2, 0.2, 0.2); 
+        playTone(1046.50, 'sine', 0.4, 0.2, 0.3); 
+    }
+
+    // 🐱 ねこちゃんタップでしゃべる魔法
+    function meow() {
+        if ('speechSynthesis' in window) {
+            let msg = new SpeechSynthesisUtterance("にゃーお");
+            msg.lang = 'ja-JP';
+            msg.pitch = 1.6; // 高くてかわいい声
+            msg.rate = 1.2;
+            window.speechSynthesis.speak(msg);
+        }
+    }
+
+    // 🏆 絶対にクリアできるかテストするAI
+    function isFullySolvable() {
+        let visited = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill(false));
+        let q = [{x: 1, y: 1}];
+        visited[1][1] = true;
+        
+        let reachableGoodFood = 0;
+        let canReachGoal = false;
+
+        let dx = [0, 0, 1, -1];
+        let dy = [1, -1, 0, 0];
+        let head = 0;
+
+        while (head < q.length) {
+            let curr = q[head++];
+            
+            // ゴールにつけるか？
+            if (curr.x === gx && curr.y === gy) canReachGoal = true;
+            
+            // 良いご飯にたどり着けるか？
+            let itemIdx = items.findIndex(r => r.x === curr.x && r.y === curr.y);
+            if (itemIdx !== -1 && items[itemIdx].type === 'good') {
+                reachableGoodFood++;
+            }
+
+            for (let i = 0; i < 4; i++) {
+                let nx = curr.x + dx[i];
+                let ny = curr.y + dy[i];
+
+                if (nx < 0 || nx >= BOARD_SIZE || ny < 0 || ny >= BOARD_SIZE) continue;
+                if (maze[ny][nx] === 'W') continue; // 壁は進めない
+                if (visited[ny][nx]) continue;
+
+                // 【超重要】紫の毒ごはんは「壁」と同じあつかいにして進まない！
+                let pIdx = items.findIndex(r => r.x === nx && r.y === ny && r.type === 'bad');
+                if (pIdx !== -1) continue; 
+
+                visited[ny][nx] = true;
+                q.push({x: nx, y: ny});
+            }
+        }
+        // 「ゴールにつける」かつ「良いご飯が全部とれる」なら合格！
+        return canReachGoal && (reachableGoodFood === totalFood);
+    }
+
+    function generateSolvableMaze() {
+        let attempts = 0;
+        let success = false;
+
+        while (!success && attempts < 500) {
+            attempts++;
+            maze = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill('W'));
+            let dx = [0, 0, 2, -2];
+            let dy = [2, -2, 0, 0];
+
+            function carve(x, y) {
+                maze[y][x] = ' ';
+                let dirs = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+                for (let i of dirs) {
+                    let nx = x + dx[i];
+                    let ny = y + dy[i];
+                    if (nx > 0 && nx < BOARD_SIZE && ny > 0 && ny < BOARD_SIZE && maze[ny][nx] === 'W') {
+                        maze[y + dy[i]/2][x + dx[i]/2] = ' ';
+                        carve(nx, ny);
+                    }
+                }
+            }
+            carve(1, 1);
+
+            // 抜け道を作る
+            for (let i = 0; i < 15; i++) {
+                let rx = Math.floor(Math.random() * (BOARD_SIZE - 2)) + 1;
+                let ry = Math.floor(Math.random() * (BOARD_SIZE - 2)) + 1;
+                if (maze[ry][rx] === 'W') {
+                    let isVert = maze[ry-1][rx] === ' ' && maze[ry+1][rx] === ' ';
+                    let isHorz = maze[ry][rx-1] === ' ' && maze[ry][rx+1] === ' ';
+                    if (isVert || isHorz) maze[ry][rx] = ' '; 
+                }
+            }
+
+            let emptySpaces = [];
+            for (let y = 1; y < BOARD_SIZE - 1; y++) {
+                for (let x = 1; x < BOARD_SIZE - 1; x++) {
+                    if (maze[y][x] === ' ' && !(x === 1 && y === 1) && !(x === gx && y === gy)) {
+                        emptySpaces.push({x, y});
+                    }
+                }
+            }
+            emptySpaces.sort(() => Math.random() - 0.5);
+
+            items = [];
+            totalFood = 5;
+            
+            for(let i=0; i<totalFood; i++) {
+                if(emptySpaces.length) items.push({...emptySpaces.pop(), type: 'good', emoji: FOODS[Math.floor(Math.random()*FOODS.length)], eaten: false});
+            }
+            for(let i=0; i<3; i++) {
+                if(emptySpaces.length) items.push({...emptySpaces.pop(), type: 'bad', emoji: FOODS[Math.floor(Math.random()*FOODS.length)], eaten: false});
+            }
+
+            // AIのテストに合格したら採用！
+            if (isFullySolvable()) {
+                success = true;
+            }
+        }
+    }
+
+    function initBoardDOM() {
+        const board = document.getElementById("board");
+        board.innerHTML = "";
+        itemEls = {};
+        
+        for (let y = 0; y < BOARD_SIZE; y++) {
+            for (let x = 0; x < BOARD_SIZE; x++) {
+                let cell = document.createElement("div");
+                cell.className = "cell-bg";
+                cell.style.left = (x * CELL_PX) + "px";
+                cell.style.top = (y * CELL_PX) + "px";
+                
+                if (maze[y][x] === 'W') {
+                    cell.classList.add("cell-wall");
+                    cell.innerText = EMOJI_WALL;
+                } else {
+                    cell.classList.add("cell-floor");
+                }
+                board.appendChild(cell);
+            }
+        }
+
+        goalEl = document.createElement("div");
+        goalEl.className = "sprite sprite-goal";
+        goalEl.innerText = EMOJI_GOAL;
+        goalEl.style.left = (gx * CELL_PX) + "px";
+        goalEl.style.top = (gy * CELL_PX) + "px";
+        board.appendChild(goalEl);
+
+        items.forEach((item, i) => {
+            let el = document.createElement("div");
+            el.className = "sprite";
+            if (item.type === 'bad') el.classList.add("poison");
+            el.innerText = item.emoji;
+            el.style.left = (item.x * CELL_PX) + "px";
+            el.style.top = (item.y * CELL_PX) + "px";
+            board.appendChild(el);
+            itemEls[i] = el;
+        });
+
+        playerEl = document.createElement("div");
+        playerEl.id = "player";
+        playerEl.className = "sprite";
+        playerEl.innerText = EMOJI_PLAYER;
+        board.appendChild(playerEl);
+
+        // 🐱 ねこちゃんをタップした時の処理をセット
+        playerEl.addEventListener('mousedown', meow);
+        playerEl.addEventListener('touchstart', meow);
+    }
+
+    function updatePositions() {
+        if(playerEl) playerEl.style.transform = `translate(${px * CELL_PX}px, ${py * CELL_PX}px)`;
+        
+        let eatenCount = 0;
+        items.forEach((item, i) => {
+            if (item.eaten) {
+                if (itemEls[i]) itemEls[i].style.display = "none";
+                if (item.type === 'good') eatenCount++;
+            } else {
+                if (itemEls[i]) itemEls[i].style.display = "flex";
+            }
+        });
+        
+        document.getElementById("food-text").innerText = (totalFood - eatenCount);
+    }
+
+    // カウントダウン関連の処理
+    function startCountdown(isClear) {
+        timeLeft = 5;
+        let textId = isClear ? "clear-countdown-text" : "miss-countdown-text";
+        document.getElementById(textId).innerText = timeLeft + "びょうごに つぎへ...";
+        
+        countdownTimer = setInterval(() => {
+            timeLeft--;
+            if (timeLeft <= 0) {
+                stopCountdown();
+                nextLevel(); 
+            } else {
+                document.getElementById(textId).innerText = timeLeft + "びょうごに つぎへ...";
+            }
+        }, 1000);
+    }
+
+    function stopCountdown() {
+        if (countdownTimer) {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+        }
+        document.getElementById("clear-countdown-text").innerText = "とまったよ！";
+        document.getElementById("miss-countdown-text").innerText = "とまったよ！";
+    }
+
+    function nextLevel() {
+        stopCountdown();
+        document.getElementById("clear-overlay").style.display = "none";
+        document.getElementById("miss-overlay").style.display = "none";
+        document.getElementById("message-box").innerText = "";
+        currentLevel++;
+        document.getElementById("level-text").innerText = currentLevel;
+        generateAndInit();
+    }
+
+    function generateAndInit() {
+        isCleared = false;
+        px = 1; py = 1;
+        generateSolvableMaze();
+        initBoardDOM();
+        updatePositions();
+    }
+
+    function movePlayer(dx, dy) {
+        if (isCleared || isMoving) return;
+        initAudio(); 
+
+        let nx = px + dx;
+        let ny = py + dy;
+
+        if (nx < 0 || nx >= BOARD_SIZE || ny < 0 || ny >= BOARD_SIZE) return; 
+        if (maze[ny][nx] === 'W') return;
+
+        px = nx;
+        py = ny;
+        isMoving = true;
+        updatePositions();
+        
+        document.getElementById("message-box").innerText = "";
+
+        setTimeout(() => {
+            isMoving = false;
+            
+            let itemIdx = items.findIndex(r => r.x === px && r.y === py && !r.eaten);
+            if (itemIdx !== -1) {
+                let item = items[itemIdx];
+                item.eaten = true;
+                
+                if (item.type === 'bad') {
+                    playBadSound();
+                    isCleared = true; 
+                    document.getElementById("miss-overlay").style.display = "flex";
+                    startCountdown(false); // 失敗時も5秒カウント開始
+                } else {
+                    playEatSound();
+                }
+                updatePositions();
+            }
+
+            if (px === gx && py === gy && !isCleared) {
+                let eatenCount = items.filter(r => r.type === 'good' && r.eaten).length;
+                if (eatenCount < totalFood) {
+                    document.getElementById("message-box").innerText = "⚠ まだ ごはんが のこってるにゃ！";
+                } else {
+                    isCleared = true;
+                    playClearSound();
+                    document.getElementById("clear-overlay").style.display = "flex";
+                    startCountdown(true); // クリア時も5秒カウント開始
+                }
+            }
+        }, 150); 
+    }
+
+    document.addEventListener("keydown", (e) => {
+        let dx = 0, dy = 0;
+        if (e.key === "ArrowUp" || e.key === "w") dy = -1;
+        else if (e.key === "ArrowDown" || e.key === "s") dy = 1;
+        else if (e.key === "ArrowLeft" || e.key === "a") dx = -1;
+        else if (e.key === "ArrowRight" || e.key === "d") dx = 1;
+        else return;
+
+        e.preventDefault(); 
+        movePlayer(dx, dy); 
+    }, { passive: false });
+
+    generateAndInit();
+</script>
+
+</body>
+</html>
